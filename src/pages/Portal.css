@@ -1,0 +1,129 @@
+/* Portal.css - Original Tayloris Style */
+
+.portal-container {
+  height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-black);
+  color: var(--color-white);
+}
+
+.portal-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: url('https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=1920&q=80');
+  background-size: cover;
+  background-position: center;
+  z-index: 1;
+}
+
+.portal-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, rgba(0,0,0,0.9) 0%, rgba(124,0,0,0.7) 100%);
+  z-index: 2;
+}
+
+.portal-content {
+  position: relative;
+  z-index: 10;
+  text-align: center;
+  animation: fadeIn 2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.portal-title {
+  font-family: var(--font-heading);
+  font-size: clamp(4rem, 10vw, 8rem);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  margin: 0;
+  line-height: 1;
+  color: var(--color-white);
+  text-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+.portal-subtitle {
+  font-family: var(--font-heading);
+  font-size: clamp(1.2rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: var(--color-red);
+  text-transform: uppercase;
+  margin-top: 0.5rem;
+  margin-bottom: 3rem;
+}
+
+.portal-dna {
+  margin-bottom: 4rem;
+}
+
+.portal-dna p {
+  font-size: 1.1rem;
+  letter-spacing: 0.1em;
+  margin-bottom: 1rem;
+  opacity: 0.8;
+}
+
+.iha-badge {
+  display: inline-block;
+  padding: 0.6rem 1.5rem;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 4px;
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: 0.2em;
+}
+
+.portal-enter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.2rem 3rem;
+  background: var(--color-white);
+  color: var(--color-black);
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 1.1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-radius: 4px;
+  transition: all 0.4s ease;
+  overflow: hidden;
+  position: relative;
+}
+
+.portal-enter-btn:hover {
+  background: var(--color-red);
+  color: var(--color-white);
+  transform: translateY(-5px);
+  box-shadow: 0 20px 40px rgba(124,0,0,0.4);
+}
+
+.portal-footer {
+  position: absolute;
+  bottom: 2rem;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  z-index: 10;
+  font-size: 0.8rem;
+  color: rgba(255,255,255,0.5);
+  letter-spacing: 0.1em;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}

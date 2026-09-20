@@ -1,0 +1,24 @@
+/* About.css - Original Tayloris Style */
+
+.about-page {
+  padding-top: 80px;
+}
+
+.about-hero {
+  padding: 6rem 0;
+  background: var(--color-white);
+}
+
+.dna-glow {
+  filter: drop-shadow(0 0 20px rgba(0,0,0,0.1));
+}
+
+@media (max-width: 900px) {
+  .about-hero {
+    text-align: center;
+  }
+  
+  .about-visual {
+    margin-top: 3rem;
+  }
+}

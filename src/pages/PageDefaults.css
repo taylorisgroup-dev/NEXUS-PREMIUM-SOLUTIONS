@@ -1,0 +1,72 @@
+/* PageDefaults.css - Styles communs aux pages d'expertise */
+
+.page-container {
+  padding-top: 80px;
+}
+
+/* BANNER */
+.page-banner {
+  padding: 6rem 0;
+  background: linear-gradient(135deg, #0a0a0a, var(--theme-hub));
+  color: var(--color-white);
+  text-align: left;
+}
+
+.page-banner .page-title {
+  font-size: clamp(2.5rem, 5vw, 3.5rem);
+  font-weight: 900;
+  color: var(--color-white);
+  margin-bottom: 1rem;
+  font-family: var(--font-heading);
+}
+
+.page-banner .text-lead {
+  color: rgba(255,255,255,0.8);
+  max-width: 700px;
+}
+
+/* Sections */
+.bg-white { background: var(--color-white); }
+.bg-light { background: var(--color-white-alt); }
+.bg-black { background: var(--color-black); }
+
+.bg-animated {
+  background: var(--color-white);
+}
+
+/* Text helpers */
+.text-white { color: var(--color-white) !important; }
+
+/* Icon helpers */
+.icon-red { color: var(--color-red); }
+
+/* Executive Video Player Showcase */
+.nexus-video-showcase {
+  max-width: 720px;
+  width: 100%;
+  margin: 2.2rem auto 0;
+  position: relative;
+}
+
+.nexus-video-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0a0a0a;
+  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  display: block;
+}
+
+.nexus-video-frame:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 26px 55px -12px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+.nexus-video-frame video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

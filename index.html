@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nexus Premium Solutions | Expertise Digitale, Stratégique & IA</title>
+    <meta name="description" content="Nexus Premium Solutions : L'architecture stratégique de votre performance. Nous concevons le futur digital et les modèles de croissance des leaders d'aujourd'hui." />
+    <script>
+      // Clear any service workers registered on localhost from previous projects (e.g. ATP)
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(regs) {
+          for (var r of regs) r.unregister();
+        });
+      }
+      // Purge any stale cache
+      if ('caches' in window) {
+        caches.keys().then(function(names) {
+          for (var n of names) caches.delete(n);
+        });
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
