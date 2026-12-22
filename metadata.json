@@ -1,0 +1,6 @@
+{
+  "name": "NEXUS Premium Solutions",
+  "description": "NEXUS Premium Solutions - Ingénierie d'affaires et digitalisation. Think Human, Execute AI, Evolve Hybrid. Solutions matérielles, logicielles, packs métiers et accompagnement sur-mesure.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

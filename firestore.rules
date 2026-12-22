@@ -1,0 +1,818 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // PRIMITIVE HELPERS
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == '7Pkk38JueUYtOl7roJnLtJ6esEo2' ||
+        (
+          'email' in request.auth.token &&
+          (
+            request.auth.token.email in [
+              'nlsynergiegroup@gmail.com', 'NLSYNERGIEGROUP@GMAIL.COM',
+              'nexuspremiumsolutions@gmail.com', 'NEXUSPREMIUMSOLUTIONS@GMAIL.COM',
+              'nexuspremiumsolutions@outlook.com'
+            ] ||
+            request.auth.token.email.matches('(?i)^(nlsynergiegroup|nexuspremiumsolutions)@(gmail|outlook)\\.com$')
+          )
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidLocalizedMap(val, maxLen) {
+      return val is map &&
+        val.keys().hasAll(['fr', 'en', 'ar']) &&
+        val.keys().hasOnly(['fr', 'en', 'ar']) &&
+        val.fr is string && val.fr.size() <= maxLen &&
+        val.en is string && val.en.size() <= maxLen &&
+        val.ar is string && val.ar.size() <= maxLen;
+    }
+
+    // ---------------------------------------------------------
+    // VALIDATION BLUEPRINTS
+    // ---------------------------------------------------------
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+        'contactEmail', 'contactPhone', 'siret', 'location',
+        'logoUrl', 'tagline', 'sloganExplanation', 'heroHeadline',
+        'heroSubtitle', 'accentColors', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'contactEmail', 'contactPhone', 'siret', 'location',
+        'logoUrl', 'tagline', 'sloganExplanation', 'heroHeadline',
+        'heroSubtitle', 'heroImage', 'heroVideoUrl', 'ambientAudioUrl',
+        'landingMediaUrl', 'landingBgColor', 'conceptHeadline', 'conceptSubtitle',
+        'pricingPolicy', 'sectionVisuals', 'uiOverrides', 'accentColors', 'updatedAt'
+      ]) &&
+      (!('id' in data) || (data.id is string && data.id.size() <= 60)) &&
+      data.contactEmail is string && data.contactEmail.size() > 2 && data.contactEmail.size() <= 160 &&
+      data.contactPhone is string && data.contactPhone.size() <= 40 &&
+      data.siret is string && data.siret.size() <= 30 &&
+      data.location is string && data.location.size() <= 120 &&
+      data.logoUrl is string && data.logoUrl.size() <= 1000000 &&
+      data.tagline is string && data.tagline.size() <= 400 &&
+      isValidLocalizedMap(data.sloganExplanation, 1000) &&
+      isValidLocalizedMap(data.heroHeadline, 500) &&
+      isValidLocalizedMap(data.heroSubtitle, 2000) &&
+      (!('heroImage' in data) || (data.heroImage is string && data.heroImage.size() <= 1000000)) &&
+      (!('heroVideoUrl' in data) || (data.heroVideoUrl is string && data.heroVideoUrl.size() <= 1000000)) &&
+      (!('ambientAudioUrl' in data) || (data.ambientAudioUrl is string && data.ambientAudioUrl.size() <= 1000000)) &&
+      (!('landingMediaUrl' in data) || (data.landingMediaUrl is string && data.landingMediaUrl.size() <= 1000000)) &&
+      (!('landingBgColor' in data) || (data.landingBgColor is string && data.landingBgColor.size() <= 40)) &&
+      (!('conceptHeadline' in data) || isValidLocalizedMap(data.conceptHeadline, 500)) &&
+      (!('conceptSubtitle' in data) || isValidLocalizedMap(data.conceptSubtitle, 2000)) &&
+      (!('sectionVisuals' in data) || (data.sectionVisuals is map && data.sectionVisuals.size() <= 100)) &&
+      (!('uiOverrides' in data) || (
+        data.uiOverrides is map &&
+        data.uiOverrides.keys().hasOnly(['fr', 'en', 'ar']) &&
+        (!('fr' in data.uiOverrides) || (data.uiOverrides.fr is map && data.uiOverrides.fr.size() <= 1000)) &&
+        (!('en' in data.uiOverrides) || (data.uiOverrides.en is map && data.uiOverrides.en.size() <= 1000)) &&
+        (!('ar' in data.uiOverrides) || (data.uiOverrides.ar is map && data.uiOverrides.ar.size() <= 1000))
+      )) &&
+      (!('pricingPolicy' in data) || (
+        data.pricingPolicy is map &&
+        data.pricingPolicy.keys().hasAll(['savingsPercentLabel', 'headline', 'description', 'advantages']) &&
+        data.pricingPolicy.keys().hasOnly(['savingsPercentLabel', 'headline', 'description', 'advantages']) &&
+        data.pricingPolicy.savingsPercentLabel is string && data.pricingPolicy.savingsPercentLabel.size() <= 30 &&
+        isValidLocalizedMap(data.pricingPolicy.headline, 300) &&
+        isValidLocalizedMap(data.pricingPolicy.description, 1000) &&
+        data.pricingPolicy.advantages is list && data.pricingPolicy.advantages.size() <= 15
+      )) &&
+      data.accentColors is map &&
+      data.accentColors.keys().hasAll(['electricBlue', 'crimsonRed', 'carbonBg']) &&
+      data.accentColors.keys().hasOnly(['electricBlue', 'crimsonRed', 'carbonBg']) &&
+      data.accentColors.electricBlue is string && data.accentColors.electricBlue.size() <= 20 &&
+      data.accentColors.crimsonRed is string && data.accentColors.crimsonRed.size() <= 20 &&
+      data.accentColors.carbonBg is string && data.accentColors.carbonBg.size() <= 20 &&
+      (data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    function isValidMediaAsset(data, docId) {
+      return data.keys().hasAll([
+        'id', 'name', 'mimeType', 'kind', 'sizeBytes', 'url', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'name', 'mimeType', 'kind', 'sizeBytes', 'url', 'storagePath', 'updatedAt'
+      ]) &&
+      data.id == docId &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 240 &&
+      data.mimeType is string && data.mimeType.size() <= 120 &&
+      data.kind in ['image', 'video', 'audio', 'document', 'other'] &&
+      data.sizeBytes is number && data.sizeBytes >= 0 &&
+      data.url is string && data.url.size() >= 1 && data.url.size() <= 1000000 &&
+      (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500)) &&
+      (data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    function isValidCatalogProduct(data, docId) {
+      return data.keys().hasAll([
+        'id', 'category', 'title', 'shortDesc', 'priceCents',
+        'currency', 'stockStatus', 'isAvailable', 'published', 'images', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'sku', 'category', 'hardwareSubcategory', 'hardwareFamily',
+        'title', 'shortDesc', 'fullDesc', 'usageSummary', 'specs', 'features',
+        'options', 'localizedOptions', 'variants', 'catalogPriceEuros',
+        'leasingEligible', 'imageFit', 'priceCents', 'pricingType', 'currency',
+        'stockStatus', 'isAvailable', 'published', 'deleted', 'images', 'videoUrl',
+        'badge', 'updatedAt'
+      ]) &&
+      data.id == docId &&
+      data.category in ['hardware', 'software', 'smart_app'] &&
+      isValidLocalizedMap(data.title, 300) &&
+      isValidLocalizedMap(data.shortDesc, 2000) &&
+      (!('fullDesc' in data) || isValidLocalizedMap(data.fullDesc, 5000)) &&
+      (!('slug' in data) || (data.slug is string && data.slug.size() <= 180)) &&
+      (!('sku' in data) || (data.sku is string && data.sku.size() <= 80)) &&
+      (!('hardwareSubcategory' in data) || (data.hardwareSubcategory is string && data.hardwareSubcategory.size() <= 80)) &&
+      (!('hardwareFamily' in data) || (data.hardwareFamily is string && data.hardwareFamily.size() <= 80)) &&
+      (!('specs' in data) || (data.specs is list && data.specs.size() <= 30)) &&
+      (!('features' in data) || (data.features is list && data.features.size() <= 30)) &&
+      (!('options' in data) || (data.options is list && data.options.size() <= 20)) &&
+      (!('localizedOptions' in data) || (data.localizedOptions is list && data.localizedOptions.size() <= 20)) &&
+      (!('variants' in data) || (data.variants is list && data.variants.size() <= 20)) &&
+      data.priceCents is number && data.priceCents >= 0 &&
+      (!('pricingType' in data) || data.pricingType in ['fixed', 'from', 'quote']) &&
+      data.currency is string && data.currency.size() <= 10 &&
+      data.stockStatus in ['available', 'out_of_stock', 'on_demand', 'quote_only', 'coming_soon'] &&
+      data.isAvailable is bool &&
+      data.published is bool &&
+      (!('deleted' in data) || data.deleted is bool) &&
+      data.images is list && data.images.size() >= 1 && data.images.size() <= 12 &&
+      data.images[0] is string && data.images[0].size() <= 1000000 &&
+      (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 1000000)) &&
+      (data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    function isValidCatalogPack(data, docId) {
+      return data.keys().hasAll([
+        'id', 'sector', 'tier', 'title', 'shortDesc',
+        'priceCents', 'pricingType', 'published', 'image', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'sector', 'tier', 'title', 'shortDesc',
+        'targetedIssues', 'composition', 'infographicImage', 'signatureQuote',
+        'visionHeadline', 'visionPillars', 'processSteps', 'plusSection',
+        'detailedModules', 'connectedDevices', 'keyInterfaces', 'ihIaBridge',
+        'modularHubNodes', 'commitments', 'linkedProductIds', 'linkedServiceIds',
+        'priceCents', 'pricingType', 'published', 'deleted',
+        'image', 'galleryImages', 'videoUrl', 'popular', 'updatedAt'
+      ]) &&
+      data.id == docId &&
+      data.sector in ['restauration', 'gaming', 'commerces', 'fitness', 'rh', 'cliniques', 'hotellerie', 'play', 'evenementiel', 'beaute_coiffure', 'institutions', 'communes', 'ecoles', 'avocats'] &&
+      data.tier in ['essential', 'advanced', 'premium'] &&
+      isValidLocalizedMap(data.title, 300) &&
+      isValidLocalizedMap(data.shortDesc, 2000) &&
+      (!('slug' in data) || (data.slug is string && data.slug.size() <= 180)) &&
+      (!('targetedIssues' in data) || (data.targetedIssues is list && data.targetedIssues.size() <= 20)) &&
+      (!('composition' in data) || (data.composition is list && data.composition.size() <= 25)) &&
+      (!('visionHeadline' in data) || isValidLocalizedMap(data.visionHeadline, 400)) &&
+      (!('visionPillars' in data) || (data.visionPillars is list && data.visionPillars.size() <= 12)) &&
+      (!('processSteps' in data) || (data.processSteps is list && data.processSteps.size() <= 15)) &&
+      (!('detailedModules' in data) || (data.detailedModules is list && data.detailedModules.size() <= 20)) &&
+      (!('connectedDevices' in data) || (data.connectedDevices is list && data.connectedDevices.size() <= 20)) &&
+      (!('keyInterfaces' in data) || (data.keyInterfaces is list && data.keyInterfaces.size() <= 15)) &&
+      (!('modularHubNodes' in data) || (data.modularHubNodes is list && data.modularHubNodes.size() <= 15)) &&
+      (!('commitments' in data) || (data.commitments is list && data.commitments.size() <= 15)) &&
+      (!('linkedProductIds' in data) || (data.linkedProductIds is list && data.linkedProductIds.size() <= 30)) &&
+      (!('linkedServiceIds' in data) || (data.linkedServiceIds is list && data.linkedServiceIds.size() <= 30)) &&
+      data.priceCents is number && data.priceCents >= 0 &&
+      data.pricingType in ['fixed', 'from', 'quote'] &&
+      data.published is bool &&
+      (!('deleted' in data) || data.deleted is bool) &&
+      data.image is string && data.image.size() <= 1000000 &&
+      (!('infographicImage' in data) || (data.infographicImage is string && data.infographicImage.size() <= 1000000)) &&
+      (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 12)) &&
+      (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 1000000)) &&
+      (data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    function isValidCatalogService(data, docId) {
+      return data.keys().hasAll([
+        'id', 'title', 'shortDesc', 'needSolved', 'pricingType', 'iconName', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'category', 'pillar', 'subTab', 'title', 'shortDesc', 'targetAudience',
+        'needSolved', 'interventionScope', 'includedItems', 'optionalItems',
+        'expectedBenefits', 'pricingType', 'priceAmount', 'priceDisplay',
+        'ctaLabel', 'disclaimer', 'iconName', 'image', 'videoUrl',
+        'published', 'deleted', 'updatedAt'
+      ]) &&
+      data.id == docId &&
+      isValidLocalizedMap(data.title, 300) &&
+      isValidLocalizedMap(data.shortDesc, 2000) &&
+      isValidLocalizedMap(data.needSolved, 1000) &&
+      (!('slug' in data) || (data.slug is string && data.slug.size() <= 180)) &&
+      (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+      (!('pillar' in data) || (data.pillar is string && data.pillar.size() <= 60)) &&
+      (!('subTab' in data) || (data.subTab is string && data.subTab.size() <= 60)) &&
+      (!('includedItems' in data) || (data.includedItems is list && data.includedItems.size() <= 25)) &&
+      (!('optionalItems' in data) || (data.optionalItems is list && data.optionalItems.size() <= 25)) &&
+      (!('expectedBenefits' in data) || (data.expectedBenefits is list && data.expectedBenefits.size() <= 20)) &&
+      data.pricingType in ['fixed', 'from', 'range', 'quote'] &&
+      data.iconName is string && data.iconName.size() <= 60 &&
+      (!('image' in data) || (data.image is string && data.image.size() <= 1000000)) &&
+      (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 1000000)) &&
+      (!('published' in data) || data.published is bool) &&
+      (!('deleted' in data) || data.deleted is bool) &&
+      (data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    function isValidSmartApp(data, docId) {
+      return data.keys().hasAll([
+        'id', 'category', 'name', 'tagline', 'shortDesc', 'iconName', 'published', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'category', 'name', 'tagline', 'shortDesc',
+        'targetAudience', 'deploymentMode', 'priceDisplay', 'features',
+        'integrations', 'iconName', 'image', 'videoUrl',
+        'published', 'deleted', 'orderIndex', 'updatedAt'
+      ]) &&
+      data.id == docId &&
+      data.category in ['accueil_client', 'operations_terrain', 'gestion_commerce', 'ia_formation'] &&
+      isValidLocalizedMap(data.name, 200) &&
+      isValidLocalizedMap(data.tagline, 300) &&
+      isValidLocalizedMap(data.shortDesc, 2000) &&
+      (!('slug' in data) || (data.slug is string && data.slug.size() <= 180)) &&
+      (!('targetAudience' in data) || isValidLocalizedMap(data.targetAudience, 300)) &&
+      (!('deploymentMode' in data) || isValidLocalizedMap(data.deploymentMode, 300)) &&
+      (!('priceDisplay' in data) || isValidLocalizedMap(data.priceDisplay, 200)) &&
+      (!('features' in data) || (data.features is list && data.features.size() <= 12)) &&
+      (!('integrations' in data) || (data.integrations is list && data.integrations.size() <= 12)) &&
+      data.iconName is string && data.iconName.size() <= 60 &&
+      (!('image' in data) || (data.image is string && data.image.size() <= 1000000)) &&
+      (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 1000000)) &&
+      data.published is bool &&
+      (!('deleted' in data) || data.deleted is bool) &&
+      (!('orderIndex' in data) || data.orderIndex is number) &&
+      (data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    function isValidSoftwareSolution(data, docId) {
+      return data.keys().hasAll([
+        'id', 'slug', 'category', 'name', 'tagline', 'shortDesc',
+        'status', 'image', 'orderIndex', 'published', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'aliases', 'category', 'subGroup', 'smartAppTheme', 'smartAppCategory', 'name',
+        'tagline', 'shortDesc', 'presentation', 'problemSolved', 'targetAudience',
+        'sectors', 'features', 'benefits', 'customizationOptions',
+        'technicalEnvironment', 'connectedSolutionIds', 'mockupType',
+        'status', 'featured', 'isCustomBuildCandidate', 'image',
+        'galleryImages', 'videoUrl', 'orderIndex', 'published', 'deleted', 'updatedAt'
+      ]) &&
+      data.id == docId &&
+      data.slug is string && data.slug.size() <= 180 &&
+      (!('aliases' in data) || (data.aliases is list && data.aliases.size() <= 10)) &&
+      data.category in ['mobile_apps', 'digital_platforms', 'business_software'] &&
+      (!('subGroup' in data) || data.subGroup in ['core', 'solution_metier']) &&
+      (!('smartAppTheme' in data) || data.smartAppTheme in ['tous_publics', 'pro']) &&
+      (!('smartAppCategory' in data) || (data.smartAppCategory is string && data.smartAppCategory.size() <= 60)) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+      isValidLocalizedMap(data.tagline, 400) &&
+      isValidLocalizedMap(data.shortDesc, 2000) &&
+      (!('presentation' in data) || isValidLocalizedMap(data.presentation, 4000)) &&
+      (!('problemSolved' in data) || isValidLocalizedMap(data.problemSolved, 2000)) &&
+      (!('targetAudience' in data) || isValidLocalizedMap(data.targetAudience, 1000)) &&
+      (!('sectors' in data) || (data.sectors is list && data.sectors.size() <= 15)) &&
+      (!('features' in data) || (data.features is list && data.features.size() <= 20)) &&
+      (!('benefits' in data) || (data.benefits is list && data.benefits.size() <= 15)) &&
+      (!('customizationOptions' in data) || isValidLocalizedMap(data.customizationOptions, 2000)) &&
+      (!('technicalEnvironment' in data) || isValidLocalizedMap(data.technicalEnvironment, 2000)) &&
+      (!('connectedSolutionIds' in data) || (data.connectedSolutionIds is list && data.connectedSolutionIds.size() <= 12)) &&
+      (!('mockupType' in data) || data.mockupType in ['mobile', 'desktop', 'hybrid']) &&
+      data.status in ['en_production', 'disponible', 'en_developpement', 'en_conception', 'personnalisable', 'sur_etude'] &&
+      (!('featured' in data) || data.featured is bool) &&
+      (!('isCustomBuildCandidate' in data) || data.isCustomBuildCandidate is bool) &&
+      data.image is string && data.image.size() <= 1000000 &&
+      (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 12)) &&
+      (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 1000000)) &&
+      data.orderIndex is number &&
+      data.published is bool &&
+      (!('deleted' in data) || data.deleted is bool) &&
+      (data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    function isValidContactFields(data, docId) {
+      return data.keys().hasAll([
+        'id', 'firstName', 'lastName', 'company', 'email',
+        'subject', 'message', 'language', 'status', 'consentGiven', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'firstName', 'lastName', 'company', 'email', 'phone',
+        'subject', 'message', 'language', 'status', 'consentGiven', 'createdAt'
+      ]) &&
+      data.id == docId &&
+      data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 100 &&
+      data.lastName is string && data.lastName.size() >= 1 && data.lastName.size() <= 100 &&
+      data.company is string && data.company.size() >= 1 && data.company.size() <= 140 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+      data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+      data.message is string && data.message.size() >= 1 && data.message.size() <= 4000 &&
+      data.language in ['fr', 'en', 'ar'] &&
+      data.status in ['new', 'in_progress', 'replied', 'archived'] &&
+      data.consentGiven == true;
+    }
+
+    function isValidAppointmentFields(data, docId) {
+      return data.keys().hasAll([
+        'id', 'fullName', 'company', 'email', 'appointmentType',
+        'date', 'timeSlot', 'status', 'language', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'fullName', 'company', 'email', 'phone', 'appointmentType',
+        'appointmentTypeLabel', 'date', 'timeSlot', 'timezone', 'notes',
+        'status', 'language', 'createdAt'
+      ]) &&
+      data.id == docId &&
+      data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 140 &&
+      data.company is string && data.company.size() >= 1 && data.company.size() <= 140 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+      data.appointmentType is string && data.appointmentType.size() <= 40 &&
+      data.date is string && data.date.size() <= 20 &&
+      data.timeSlot is string && data.timeSlot.size() <= 20 &&
+      (!('timezone' in data) || (data.timezone is string && data.timezone.size() <= 60)) &&
+      (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+      data.status in ['confirmed', 'cancelled', 'pending_sync'] &&
+      data.language in ['fr', 'en', 'ar'];
+    }
+
+    function isValidBookedSlot(data) {
+      return data.keys().hasAll(['date', 'timeSlot', 'status']) &&
+        data.keys().hasOnly(['date', 'timeSlot', 'status']) &&
+        data.date is string && data.date.size() <= 20 &&
+        data.timeSlot is string && data.timeSlot.size() <= 20 &&
+        data.status in ['confirmed', 'cancelled'];
+    }
+
+    function isValidOrderFields(data, docId) {
+      return data.keys().hasAll([
+        'id', 'orderNumber', 'customer', 'items',
+        'currency', 'paymentStatus', 'fulfillmentStatus', 'language', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'orderNumber', 'customer', 'items', 'subtotalCents',
+        'taxCents', 'shippingCents', 'totalCents', 'currency',
+        'paymentStatus', 'fulfillmentStatus', 'paymentRef', 'language', 'createdAt'
+      ]) &&
+      data.id == docId &&
+      data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 60 &&
+      data.customer is map &&
+      data.customer.keys().hasAll(['name', 'email']) &&
+      data.customer.keys().hasOnly(['name', 'email', 'company', 'phone', 'address', 'city', 'postalCode', 'country', 'notes']) &&
+      data.customer.name is string && data.customer.name.size() >= 1 && data.customer.name.size() <= 140 &&
+      data.customer.email is string && data.customer.email.size() >= 3 && data.customer.email.size() <= 160 &&
+      data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+      data.currency in ['EUR', 'DZD', 'USD'] &&
+      data.paymentStatus in ['pending', 'paid', 'failed', 'refunded'] &&
+      data.fulfillmentStatus in ['pending', 'processing', 'shipped', 'delivered', 'cancelled'] &&
+      data.language in ['fr', 'en', 'ar'];
+    }
+
+    function isValidSecurityProductPublic(data, docId) {
+      return data.keys().hasAll([
+        'id', 'slug', 'domain', 'name', 'shortDesc', 'technicalSummary',
+        'sellingPriceExclVatCents', 'pricingType', 'currency',
+        'availabilityStatus', 'status', 'image', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'domain', 'name', 'manufacturer', 'manufacturerRef',
+        'shortDesc', 'technicalSummary', 'specs', 'useCases', 'compatibilities',
+        'associatedPackSectors', 'sellingPriceExclVatCents', 'pricingType', 'currency',
+        'availabilityStatus', 'leadTimeLabel', 'status', 'image', 'galleryImages', 'updatedAt'
+      ]) &&
+      data.id == docId &&
+      data.slug is string && data.slug.size() <= 180 &&
+      data.domain in [
+        'robotique', 'videosurveillance_ip', 'visio_audioconference', 'tourniquets_acces',
+        'serrures_hotel', 'controle_acces', 'alarmes_intrusion',
+        'interphonie_visiophonie', 'reseau_poe', 'analyse_video', 'equipements_complementaires'
+      ] &&
+      isValidLocalizedMap(data.name, 300) &&
+      (!('manufacturer' in data) || (data.manufacturer is string && data.manufacturer.size() <= 120)) &&
+      (!('manufacturerRef' in data) || (data.manufacturerRef is string && data.manufacturerRef.size() <= 120)) &&
+      isValidLocalizedMap(data.shortDesc, 2000) &&
+      isValidLocalizedMap(data.technicalSummary, 4000) &&
+      (!('specs' in data) || (data.specs is list && data.specs.size() <= 30)) &&
+      (!('useCases' in data) || (data.useCases is list && data.useCases.size() <= 20)) &&
+      (!('compatibilities' in data) || (data.compatibilities is list && data.compatibilities.size() <= 20)) &&
+      (!('associatedPackSectors' in data) || (data.associatedPackSectors is list && data.associatedPackSectors.size() <= 15)) &&
+      data.sellingPriceExclVatCents is number && data.sellingPriceExclVatCents >= 0 &&
+      data.pricingType in ['fixed', 'from', 'quote'] &&
+      data.currency == 'EUR' &&
+      data.availabilityStatus in ['available', 'on_demand', 'study_only', 'out_of_stock'] &&
+      (!('leadTimeLabel' in data) || isValidLocalizedMap(data.leadTimeLabel, 200)) &&
+      data.status in ['en_etude', 'valide_interne', 'publie', 'indisponible', 'archive'] &&
+      data.image is string && data.image.size() <= 1000000 &&
+      (!('galleryImages' in data) || (data.galleryImages is list && data.galleryImages.size() <= 12)) &&
+      (data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    function isValidSecurityProductInternal(data, docId) {
+      return data.keys().hasAll([
+        'id', 'slug', 'domain', 'name', 'shortDesc', 'technicalSummary',
+        'sellingPriceExclVatCents', 'purchasePriceExclVatCents', 'directCostsCents',
+        'grossMarginCents', 'grossMarginPercent', 'pricingType', 'currency',
+        'availabilityStatus', 'status', 'image', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'domain', 'name', 'manufacturer', 'manufacturerRef',
+        'shortDesc', 'technicalSummary', 'specs', 'useCases', 'compatibilities',
+        'associatedPackSectors', 'sellingPriceExclVatCents', 'purchasePriceExclVatCents',
+        'directCostsCents', 'grossMarginCents', 'grossMarginPercent', 'pricingType',
+        'currency', 'availabilityStatus', 'leadTimeLabel', 'status', 'image',
+        'galleryImages', 'supplierName', 'supplierRef', 'supplierLeadTime',
+        'lastVerifiedAt', 'internalNotes', 'updatedAt'
+      ]) &&
+      data.id == docId &&
+      data.slug is string && data.slug.size() <= 180 &&
+      data.domain in [
+        'robotique', 'videosurveillance_ip', 'visio_audioconference', 'tourniquets_acces',
+        'serrures_hotel', 'controle_acces', 'alarmes_intrusion',
+        'interphonie_visiophonie', 'reseau_poe', 'analyse_video', 'equipements_complementaires'
+      ] &&
+      isValidLocalizedMap(data.name, 300) &&
+      isValidLocalizedMap(data.shortDesc, 2000) &&
+      isValidLocalizedMap(data.technicalSummary, 4000) &&
+      data.sellingPriceExclVatCents is number && data.sellingPriceExclVatCents >= 0 &&
+      data.purchasePriceExclVatCents is number && data.purchasePriceExclVatCents >= 0 &&
+      data.directCostsCents is number && data.directCostsCents >= 0 &&
+      data.grossMarginCents is number &&
+      data.grossMarginPercent is number &&
+      data.status in ['en_etude', 'valide_interne', 'publie', 'indisponible', 'archive'] &&
+      data.image is string && data.image.size() <= 1000000 &&
+      (data.updatedAt is timestamp || data.updatedAt == request.time);
+    }
+
+    function isValidSecurityStudyFields(data, docId) {
+      return data.keys().hasAll([
+        'id', 'referenceCode', 'projectType', 'equipmentFamilies', 'activitySector',
+        'surfaceAreaOrSites', 'existingEquipmentState', 'mainObjective',
+        'desiredDelay', 'cityCountry', 'companyName', 'fullName',
+        'phone', 'email', 'language', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'referenceCode', 'projectType', 'equipmentFamilies', 'activitySector',
+        'surfaceAreaOrSites', 'existingEquipmentState', 'mainObjective',
+        'desiredDelay', 'cityCountry', 'companyName', 'fullName',
+        'phone', 'email', 'projectNotes', 'selectedProductId',
+        'selectedProductName', 'language', 'status', 'adminNotes', 'createdAt'
+      ]) &&
+      data.id == docId &&
+      data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 40 &&
+      data.projectType is string && data.projectType.size() >= 1 && data.projectType.size() <= 120 &&
+      data.equipmentFamilies is list && data.equipmentFamilies.size() >= 1 && data.equipmentFamilies.size() <= 10 &&
+      data.activitySector is string && data.activitySector.size() >= 1 && data.activitySector.size() <= 120 &&
+      data.surfaceAreaOrSites is string && data.surfaceAreaOrSites.size() >= 1 && data.surfaceAreaOrSites.size() <= 160 &&
+      data.existingEquipmentState is string && data.existingEquipmentState.size() >= 1 && data.existingEquipmentState.size() <= 120 &&
+      data.mainObjective is string && data.mainObjective.size() >= 1 && data.mainObjective.size() <= 160 &&
+      data.desiredDelay is string && data.desiredDelay.size() >= 1 && data.desiredDelay.size() <= 120 &&
+      data.cityCountry is string && data.cityCountry.size() >= 1 && data.cityCountry.size() <= 160 &&
+      data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+      data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 140 &&
+      data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      (!('projectNotes' in data) || (data.projectNotes is string && data.projectNotes.size() <= 4000)) &&
+      (!('selectedProductId' in data) || (data.selectedProductId is string && data.selectedProductId.size() <= 128)) &&
+      (!('selectedProductName' in data) || (data.selectedProductName is string && data.selectedProductName.size() <= 200)) &&
+      (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 4000)) &&
+      data.language in ['fr', 'en', 'ar'] &&
+      data.status in ['new', 'in_progress', 'quoted', 'archived'];
+    }
+
+    function isValidReTechRequestFields(data, docId) {
+      return data.keys().hasAll([
+        'id', 'referenceCode', 'storeName', 'contactName', 'phone', 'email',
+        'city', 'country', 'hardwareTypes', 'brandsModels', 'targetQuantity',
+        'conditionsSought', 'orderFrequency', 'description', 'language', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'referenceCode', 'storeName', 'contactName', 'phone', 'email',
+        'city', 'country', 'hardwareTypes', 'brandsModels', 'targetQuantity',
+        'conditionsSought', 'indicativeBudget', 'orderFrequency', 'description',
+        'fileAttachmentUrl', 'language', 'status', 'adminNotes', 'createdAt'
+      ]) &&
+      data.id == docId &&
+      data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 40 &&
+      data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 160 &&
+      data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 140 &&
+      data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.city is string && data.city.size() >= 1 && data.city.size() <= 120 &&
+      data.country is string && data.country.size() >= 1 && data.country.size() <= 120 &&
+      data.hardwareTypes is list && data.hardwareTypes.size() >= 1 && data.hardwareTypes.size() <= 15 &&
+      data.brandsModels is string && data.brandsModels.size() >= 1 && data.brandsModels.size() <= 300 &&
+      data.targetQuantity is string && data.targetQuantity.size() >= 1 && data.targetQuantity.size() <= 100 &&
+      data.conditionsSought is list && data.conditionsSought.size() >= 1 && data.conditionsSought.size() <= 10 &&
+      (!('indicativeBudget' in data) || (data.indicativeBudget is string && data.indicativeBudget.size() <= 100)) &&
+      data.orderFrequency in ['spot', 'mensuel', 'trimestriel', 'regulier'] &&
+      data.description is string && data.description.size() >= 1 && data.description.size() <= 4000 &&
+      (!('fileAttachmentUrl' in data) || (data.fileAttachmentUrl is string && data.fileAttachmentUrl.size() <= 1000000)) &&
+      (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 4000)) &&
+      data.language in ['fr', 'en', 'ar'] &&
+      data.status in ['new', 'in_review', 'info_needed', 'quoted', 'accepted', 'rejected', 'completed'];
+    }
+
+    function isValidEquipmentInquiryFields(data, docId) {
+      return data.keys().hasAll([
+        'id', 'referenceCode', 'companyName', 'fullName', 'email', 'phone',
+        'city', 'categories', 'specificationsWanted', 'estimatedQuantity',
+        'additionalServices', 'deadline', 'tradeInInterested', 'language', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'referenceCode', 'companyName', 'fullName', 'email', 'phone',
+        'city', 'categories', 'specificationsWanted', 'estimatedQuantity',
+        'additionalServices', 'deadline', 'tradeInInterested', 'language', 'status', 'adminNotes', 'createdAt'
+      ]) &&
+      data.id == docId &&
+      data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 40 &&
+      data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+      data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 140 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+      data.city is string && data.city.size() >= 1 && data.city.size() <= 120 &&
+      data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 15 &&
+      data.specificationsWanted is string && data.specificationsWanted.size() >= 1 && data.specificationsWanted.size() <= 4000 &&
+      data.estimatedQuantity is string && data.estimatedQuantity.size() >= 1 && data.estimatedQuantity.size() <= 100 &&
+      data.additionalServices is list && data.additionalServices.size() <= 10 &&
+      data.deadline is string && data.deadline.size() >= 1 && data.deadline.size() <= 100 &&
+      data.tradeInInterested is bool &&
+      (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 4000)) &&
+      data.language in ['fr', 'en', 'ar'] &&
+      data.status in ['new', 'in_review', 'info_needed', 'quoted', 'accepted', 'rejected', 'completed'];
+    }
+
+    function isValidTradeInRequestFields(data, docId) {
+      return data.keys().hasAll([
+        'id', 'referenceCode', 'newCategory', 'newBrandOrReference', 'newQuantity',
+        'oldDeviceType', 'oldBrand', 'oldModel', 'oldQuantity', 'aestheticCondition',
+        'functionalCondition', 'accessoriesIncluded', 'companyName', 'contactName',
+        'email', 'phone', 'city', 'disclaimerAcknowledged', 'language', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'referenceCode', 'newCategory', 'newBrandOrReference', 'newQuantity',
+        'complementaryNeeds', 'oldDeviceType', 'oldBrand', 'oldModel', 'oldQuantity',
+        'aestheticCondition', 'functionalCondition', 'faultDescription',
+        'accessoriesIncluded', 'accessoriesDetail', 'photoUrls', 'companyName',
+        'contactName', 'email', 'phone', 'city', 'notes', 'disclaimerAcknowledged',
+        'status', 'estimatedDiscountEur', 'language', 'adminNotes', 'createdAt'
+      ]) &&
+      data.id == docId &&
+      data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 40 &&
+      data.newCategory is string && data.newCategory.size() >= 1 && data.newCategory.size() <= 120 &&
+      data.newBrandOrReference is string && data.newBrandOrReference.size() >= 1 && data.newBrandOrReference.size() <= 200 &&
+      data.newQuantity is string && data.newQuantity.size() >= 1 && data.newQuantity.size() <= 100 &&
+      (!('complementaryNeeds' in data) || (data.complementaryNeeds is string && data.complementaryNeeds.size() <= 2000)) &&
+      data.oldDeviceType is string && data.oldDeviceType.size() >= 1 && data.oldDeviceType.size() <= 120 &&
+      data.oldBrand is string && data.oldBrand.size() >= 1 && data.oldBrand.size() <= 120 &&
+      data.oldModel is string && data.oldModel.size() >= 1 && data.oldModel.size() <= 160 &&
+      data.oldQuantity is string && data.oldQuantity.size() >= 1 && data.oldQuantity.size() <= 100 &&
+      data.aestheticCondition in ['excellent', 'bon', 'usage', 'degrade'] &&
+      data.functionalCondition in ['fonctionnel', 'dysfonctionnel_mineur', 'panne_majeure', 'hors_service'] &&
+      (!('faultDescription' in data) || (data.faultDescription is string && data.faultDescription.size() <= 2000)) &&
+      data.accessoriesIncluded is bool &&
+      (!('accessoriesDetail' in data) || (data.accessoriesDetail is string && data.accessoriesDetail.size() <= 1000)) &&
+      (!('photoUrls' in data) || (data.photoUrls is list && data.photoUrls.size() <= 10)) &&
+      data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+      data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 140 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+      data.city is string && data.city.size() >= 1 && data.city.size() <= 120 &&
+      (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+      data.disclaimerAcknowledged == true &&
+      (!('estimatedDiscountEur' in data) || (data.estimatedDiscountEur is number && data.estimatedDiscountEur >= 0)) &&
+      (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 4000)) &&
+      data.language in ['fr', 'en', 'ar'] &&
+      data.status in ['new', 'in_review', 'info_needed', 'quoted', 'accepted', 'rejected', 'completed'];
+    }
+
+    // ---------------------------------------------------------
+    // COLLECTION MATCH BLOCKS
+    // ---------------------------------------------------------
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin registry
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Public global site settings
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'main';
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) && settingId == 'main' && isValidSiteSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Back Office media library assets
+    match /media_assets/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(mediaId) && isValidMediaAsset(incoming(), mediaId);
+      allow delete: if isAdmin() && isValidId(mediaId);
+    }
+
+    // Public catalog collections (no PII)
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(productId) && isValidCatalogProduct(incoming(), productId);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /packs/{packId} {
+      allow get: if isValidId(packId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(packId) && isValidCatalogPack(incoming(), packId);
+      allow delete: if isAdmin() && isValidId(packId);
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(serviceId) && isValidCatalogService(incoming(), serviceId);
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /smart_apps/{appId} {
+      allow get: if isValidId(appId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(appId) && isValidSmartApp(incoming(), appId);
+      allow delete: if isAdmin() && isValidId(appId);
+    }
+
+    match /software_solutions/{solutionId} {
+      allow get: if isValidId(solutionId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(solutionId) && isValidSoftwareSolution(incoming(), solutionId);
+      allow delete: if isAdmin() && isValidId(solutionId);
+    }
+
+    // Sanitized public NEXUS SECURITY catalog (strictly zero supplier/margin data)
+    match /security_products/{productId} {
+      allow get: if isValidId(productId) && (isAdmin() || existing().status == 'publie');
+      allow list: if isAdmin() || resource.data.status == 'publie';
+      allow create, update: if isAdmin() && isValidId(productId) && isValidSecurityProductPublic(incoming(), productId);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Confidential NEXUS SECURITY back-office catalog (admin-only supplier/margin data)
+    match /security_catalog_internal/{productId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(productId) && isValidSecurityProductInternal(incoming(), productId);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Private NEXUS SECURITY audit & study requests (PII)
+    match /security_studies/{studyId} {
+      allow get, delete: if isAdmin() && isValidId(studyId);
+      allow list: if isAdmin();
+      allow create: if isValidId(studyId) &&
+        isValidSecurityStudyFields(incoming(), studyId) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        !('adminNotes' in incoming());
+      allow update: if isAdmin() &&
+        isValidId(studyId) &&
+        isValidSecurityStudyFields(incoming(), studyId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes']);
+    }
+
+    // Non-PII appointment availability slots
+    match /booked_slots/{slotId} {
+      allow get: if isValidId(slotId);
+      allow list: if true;
+      allow create: if isValidId(slotId) && isValidBookedSlot(incoming()) && incoming().status == 'confirmed';
+      allow update: if isAdmin() && isValidId(slotId) && isValidBookedSlot(incoming());
+      allow delete: if isAdmin() && isValidId(slotId);
+    }
+
+    // Private PII collections (admin-only reads/updates)
+    match /contacts/{contactId} {
+      allow get, delete: if isAdmin() && isValidId(contactId);
+      allow list: if isAdmin();
+      allow create: if isValidId(contactId) &&
+        isValidContactFields(incoming(), contactId) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(contactId) &&
+        isValidContactFields(incoming(), contactId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+    }
+
+    match /appointments/{appointmentId} {
+      allow get, delete: if isAdmin() && isValidId(appointmentId);
+      allow list: if isAdmin();
+      allow create: if isValidId(appointmentId) &&
+        isValidAppointmentFields(incoming(), appointmentId) &&
+        incoming().status == 'confirmed' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(appointmentId) &&
+        isValidAppointmentFields(incoming(), appointmentId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+    }
+
+    match /orders/{orderId} {
+      allow get, delete: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) &&
+        isValidOrderFields(incoming(), orderId) &&
+        incoming().paymentStatus == 'pending' &&
+        incoming().fulfillmentStatus == 'processing' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(orderId) &&
+        isValidOrderFields(incoming(), orderId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'fulfillmentStatus']);
+    }
+
+    // Private NEXUS RE-TECH procurement requests (PII)
+    match /retech_requests/{requestId} {
+      allow get, delete: if isAdmin() && isValidId(requestId);
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId) &&
+        isValidReTechRequestFields(incoming(), requestId) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        !('adminNotes' in incoming());
+      allow update: if isAdmin() &&
+        isValidId(requestId) &&
+        isValidReTechRequestFields(incoming(), requestId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes']);
+    }
+
+    // Private NEXUS EQUIPMENT quote inquiries (PII)
+    match /equipment_inquiries/{inquiryId} {
+      allow get, delete: if isAdmin() && isValidId(inquiryId);
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) &&
+        isValidEquipmentInquiryFields(incoming(), inquiryId) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        !('adminNotes' in incoming());
+      allow update: if isAdmin() &&
+        isValidId(inquiryId) &&
+        isValidEquipmentInquiryFields(incoming(), inquiryId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes']);
+    }
+
+    // Private NEXUS TRADE-IN requests (PII)
+    match /tradein_requests/{requestId} {
+      allow get, delete: if isAdmin() && isValidId(requestId);
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId) &&
+        isValidTradeInRequestFields(incoming(), requestId) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        !('adminNotes' in incoming());
+      allow update: if isAdmin() &&
+        isValidId(requestId) &&
+        isValidTradeInRequestFields(incoming(), requestId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'estimatedDiscountEur']);
+    }
+  }
+}
+

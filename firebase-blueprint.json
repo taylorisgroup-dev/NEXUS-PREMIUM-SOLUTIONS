@@ -1,0 +1,354 @@
+{
+  "entities": {
+    "SiteSettingsDoc": {
+      "title": "SiteSettingsDoc",
+      "description": "Global site configuration, branding, media, audio, hero/concept copy, section visuals, UI overrides, and pricing policy visible to all visitors.",
+      "type": "object",
+      "properties": {
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "siret": { "type": "string", "maxLength": 30 },
+        "location": { "type": "string", "maxLength": 120 },
+        "logoUrl": { "type": "string", "maxLength": 1000000 },
+        "tagline": { "type": "string", "maxLength": 400 },
+        "sloganExplanation": { "type": "object" },
+        "heroHeadline": { "type": "object" },
+        "heroSubtitle": { "type": "object" },
+        "heroImage": { "type": "string", "maxLength": 1000000 },
+        "heroVideoUrl": { "type": "string", "maxLength": 1000000 },
+        "ambientAudioUrl": { "type": "string", "maxLength": 1000000 },
+        "landingMediaUrl": { "type": "string", "maxLength": 1000000 },
+        "landingBgColor": { "type": "string", "maxLength": 40 },
+        "conceptHeadline": { "type": "object" },
+        "conceptSubtitle": { "type": "object" },
+        "pricingPolicy": { "type": "object" },
+        "sectionVisuals": { "type": "object" },
+        "uiOverrides": { "type": "object" },
+        "accentColors": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["contactEmail", "contactPhone", "siret", "location", "logoUrl", "tagline", "sloganExplanation", "heroHeadline", "heroSubtitle", "accentColors", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Uploaded file asset metadata (image, video, audio, document, or generic file) managed in the Back Office media library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 240 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "kind": { "type": "string", "enum": ["image", "video", "audio", "document", "other"] },
+        "sizeBytes": { "type": "number" },
+        "url": { "type": "string", "maxLength": 1000000 },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "mimeType", "kind", "sizeBytes", "url", "updatedAt"]
+    },
+    "CatalogProduct": {
+      "title": "CatalogProduct",
+      "description": "Public hardware/software catalog item or visibility override stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 180 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "enum": ["hardware", "software", "smart_app"] },
+        "hardwareSubcategory": { "type": "string", "maxLength": 80 },
+        "hardwareFamily": { "type": "string", "maxLength": 80 },
+        "title": { "type": "object" },
+        "shortDesc": { "type": "object" },
+        "fullDesc": { "type": "object" },
+        "usageSummary": { "type": "object" },
+        "specs": { "type": "array" },
+        "features": { "type": "array" },
+        "options": { "type": "array" },
+        "localizedOptions": { "type": "array" },
+        "variants": { "type": "array" },
+        "catalogPriceEuros": { "type": "number" },
+        "leasingEligible": { "type": "boolean" },
+        "imageFit": { "type": "string", "enum": ["cover", "contain"] },
+        "priceCents": { "type": "number" },
+        "pricingType": { "type": "string", "enum": ["fixed", "from", "quote"] },
+        "currency": { "type": "string", "maxLength": 10 },
+        "stockStatus": { "type": "string", "enum": ["available", "out_of_stock", "on_demand", "quote_only", "coming_soon"] },
+        "isAvailable": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "images": { "type": "array" },
+        "videoUrl": { "type": "string", "maxLength": 700000 },
+        "badge": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "title", "shortDesc", "priceCents", "currency", "stockStatus", "isAvailable", "published", "images", "updatedAt"]
+    },
+    "CatalogPack": {
+      "title": "CatalogPack",
+      "description": "Industry ecosystem pack definition or CMS override.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 180 },
+        "sector": { "type": "string", "enum": ["restauration", "gaming", "commerces", "fitness", "rh", "cliniques", "hotellerie", "play", "evenementiel", "beaute_coiffure", "institutions", "communes", "ecoles", "avocats"] },
+        "tier": { "type": "string", "enum": ["essential", "advanced", "premium"] },
+        "title": { "type": "object" },
+        "shortDesc": { "type": "object" },
+        "targetedIssues": { "type": "array" },
+        "composition": { "type": "array" },
+        "infographicImage": { "type": "string", "maxLength": 700000 },
+        "signatureQuote": { "type": "object" },
+        "visionHeadline": { "type": "object" },
+        "visionPillars": { "type": "array" },
+        "processSteps": { "type": "array" },
+        "plusSection": { "type": "object" },
+        "detailedModules": { "type": "array" },
+        "connectedDevices": { "type": "array" },
+        "keyInterfaces": { "type": "array" },
+        "ihIaBridge": { "type": "object" },
+        "modularHubNodes": { "type": "array" },
+        "commitments": { "type": "array" },
+        "linkedProductIds": { "type": "array" },
+        "linkedServiceIds": { "type": "array" },
+        "priceCents": { "type": "number" },
+        "pricingType": { "type": "string", "enum": ["fixed", "from", "quote"] },
+        "published": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "image": { "type": "string", "maxLength": 700000 },
+        "galleryImages": { "type": "array" },
+        "videoUrl": { "type": "string", "maxLength": 700000 },
+        "popular": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sector", "tier", "title", "shortDesc", "priceCents", "pricingType", "published", "image", "updatedAt"]
+    },
+    "CatalogService": {
+      "title": "CatalogService",
+      "description": "Professional NEXUS service item or CMS override.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "maxLength": 80 },
+        "pillar": { "type": "string", "maxLength": 60 },
+        "subTab": { "type": "string", "maxLength": 60 },
+        "title": { "type": "object" },
+        "shortDesc": { "type": "object" },
+        "targetAudience": { "type": "object" },
+        "needSolved": { "type": "object" },
+        "interventionScope": { "type": "object" },
+        "includedItems": { "type": "array" },
+        "optionalItems": { "type": "array" },
+        "expectedBenefits": { "type": "array" },
+        "pricingType": { "type": "string", "enum": ["fixed", "from", "range", "quote"] },
+        "priceAmount": { "type": "number" },
+        "priceDisplay": { "type": "object" },
+        "ctaLabel": { "type": "object" },
+        "disclaimer": { "type": "object" },
+        "iconName": { "type": "string", "maxLength": 60 },
+        "image": { "type": "string", "maxLength": 700000 },
+        "videoUrl": { "type": "string", "maxLength": 700000 },
+        "published": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "shortDesc", "needSolved", "pricingType", "iconName", "updatedAt"]
+    },
+    "SmartAppItem": {
+      "title": "SmartAppItem",
+      "description": "NEXUS Smart App modular business application synced across all visitor browsers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "enum": ["accueil_client", "operations_terrain", "gestion_commerce", "ia_formation"] },
+        "name": { "type": "object" },
+        "tagline": { "type": "object" },
+        "shortDesc": { "type": "object" },
+        "targetAudience": { "type": "object" },
+        "deploymentMode": { "type": "object" },
+        "priceDisplay": { "type": "object" },
+        "features": { "type": "array" },
+        "integrations": { "type": "array" },
+        "iconName": { "type": "string", "maxLength": 60 },
+        "image": { "type": "string", "maxLength": 700000 },
+        "videoUrl": { "type": "string", "maxLength": 700000 },
+        "published": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "orderIndex": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "name", "tagline", "shortDesc", "iconName", "published", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Private customer inquiry PII restricted to admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "firstName": { "type": "string", "maxLength": 100 },
+        "lastName": { "type": "string", "maxLength": 100 },
+        "company": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 4000 },
+        "language": { "type": "string", "enum": ["fr", "en", "ar"] },
+        "status": { "type": "string", "enum": ["new", "in_progress", "replied", "archived"] },
+        "consentGiven": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "firstName", "lastName", "company", "email", "subject", "message", "language", "status", "consentGiven", "createdAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Private customer appointment PII restricted to admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 140 },
+        "company": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "appointmentType": { "type": "string", "maxLength": 40 },
+        "appointmentTypeLabel": { "type": "object" },
+        "date": { "type": "string", "maxLength": 20 },
+        "timeSlot": { "type": "string", "maxLength": 20 },
+        "timezone": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled", "pending_sync"] },
+        "language": { "type": "string", "enum": ["fr", "en", "ar"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "company", "email", "appointmentType", "date", "timeSlot", "status", "language", "createdAt"]
+    },
+    "BookedSlot": {
+      "title": "BookedSlot",
+      "description": "Non-PII slot reservation marker used to check calendar availability.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 20 },
+        "timeSlot": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["confirmed", "cancelled"] }
+      },
+      "required": ["date", "timeSlot", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Private customer B2B selection dossier and quote request restricted to admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 60 },
+        "customer": { "type": "object" },
+        "items": { "type": "array" },
+        "subtotalCents": { "type": "number" },
+        "taxCents": { "type": "number" },
+        "shippingCents": { "type": "number" },
+        "totalCents": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "failed", "refunded"] },
+        "fulfillmentStatus": { "type": "string", "enum": ["pending", "processing", "shipped", "delivered", "cancelled"] },
+        "language": { "type": "string", "enum": ["fr", "en", "ar"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderNumber", "customer", "items", "currency", "paymentStatus", "fulfillmentStatus", "language", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Verified administrator UID registry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 }
+      },
+      "required": ["email"]
+    },
+    "SoftwareSolution": {
+      "title": "SoftwareSolution",
+      "description": "NEXUS Software Ecosystem catalog entry (Mobile Apps, Digital Platforms, Business Software) synced globally across visitors.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 180 },
+        "aliases": { "type": "array" },
+        "category": { "type": "string", "enum": ["mobile_apps", "digital_platforms", "business_software"] },
+        "subGroup": { "type": "string", "enum": ["core", "solution_metier"] },
+        "smartAppTheme": { "type": "string", "enum": ["tous_publics", "pro"] },
+        "smartAppCategory": { "type": "string", "maxLength": 60 },
+        "name": { "type": "string", "maxLength": 160 },
+        "tagline": { "type": "object" },
+        "shortDesc": { "type": "object" },
+        "presentation": { "type": "object" },
+        "problemSolved": { "type": "object" },
+        "targetAudience": { "type": "object" },
+        "sectors": { "type": "array" },
+        "features": { "type": "array" },
+        "benefits": { "type": "array" },
+        "customizationOptions": { "type": "object" },
+        "technicalEnvironment": { "type": "object" },
+        "connectedSolutionIds": { "type": "array" },
+        "mockupType": { "type": "string", "enum": ["mobile", "desktop", "hybrid"] },
+        "status": { "type": "string", "enum": ["en_production", "disponible", "en_developpement", "en_conception", "personnalisable", "sur_etude"] },
+        "featured": { "type": "boolean" },
+        "isCustomBuildCandidate": { "type": "boolean" },
+        "image": { "type": "string", "maxLength": 700000 },
+        "galleryImages": { "type": "array" },
+        "videoUrl": { "type": "string", "maxLength": 700000 },
+        "orderIndex": { "type": "number" },
+        "published": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "category", "name", "tagline", "shortDesc", "status", "image", "orderIndex", "published", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettingsDoc" },
+      "description": "Public site settings document (id: main) readable by all visitors, writable only by verified admins."
+    },
+    "/media_assets/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Back Office media library catalog (uploaded photos, videos, audio tracks, documents, and binary URLs)."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/CatalogProduct" },
+      "description": "Public product catalog & CMS edits synced globally across all visitor browsers."
+    },
+    "/packs/{packId}": {
+      "schema": { "$ref": "#/entities/CatalogPack" },
+      "description": "Public industry packs catalog & CMS edits synced globally across all visitor browsers."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/CatalogService" },
+      "description": "Public services catalog & CMS edits synced globally across all visitor browsers."
+    },
+    "/smart_apps/{appId}": {
+      "schema": { "$ref": "#/entities/SmartAppItem" },
+      "description": "Public NEXUS Smart Apps catalog & CMS edits synced globally across all visitor browsers."
+    },
+    "/software_solutions/{solutionId}": {
+      "schema": { "$ref": "#/entities/SoftwareSolution" },
+      "description": "Public NEXUS Software Ecosystem catalog synced globally across all visitor browsers."
+    },
+    "/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Customer contact inquiries (PII). Create-only for public visitors, read/update/delete strictly for admins."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Customer appointment requests (PII). Create-only for public visitors, read/update/delete strictly for admins."
+    },
+    "/booked_slots/{slotId}": {
+      "schema": { "$ref": "#/entities/BookedSlot" },
+      "description": "Non-PII appointment time slot reservation markers."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "B2B customer quote/order dossiers (PII). Create-only for public visitors, read/update/delete strictly for admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized administrator registry."
+    }
+  }
+}
