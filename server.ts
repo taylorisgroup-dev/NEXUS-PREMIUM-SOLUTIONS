@@ -25,12 +25,16 @@ const hostArgIdx = process.argv.indexOf('--host');
 const cliHost = hostArgIdx !== -1 && process.argv[hostArgIdx + 1] ? process.argv[hostArgIdx + 1] : '0.0.0.0';
 const HOST = cliHost || '0.0.0.0';
 
-const ADMIN_SECRET = process.env.ADMIN_SECRET_KEY || 'NX-Admin!2026#Sec';
+const ADMIN_SECRET = process.env.ADMIN_SECRET_KEY?.trim() || ''; // No committed/default administrative credential.
 
 app.use(express.json({ limit: '5mb' }));
 
 // Helper auth middleware for administrative endpoints
 function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+  if (!ADMIN_SECRET) {
+    res.status(503).json({ error: 'Administrative access is not configured' });
+    return;
+  }
   const authHeader = req.headers.authorization;
   const rawToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : req.headers['x-admin-key'];
   const token = typeof rawToken === 'string' ? rawToken.trim() : '';
@@ -395,6 +399,10 @@ app.post('/api/appointments', (req: Request, res: Response) => {
 
 // Admin verification / Login
 app.post('/api/admin/login', (req: Request, res: Response) => {
+  if (!ADMIN_SECRET) {
+    res.status(503).json({ error: 'Administrative access is not configured' });
+    return;
+  }
   const secretKey = typeof req.body?.secretKey === 'string' ? req.body.secretKey.trim() : '';
   if (secretKey === ADMIN_SECRET) {
     res.json({ success: true, token: ADMIN_SECRET });
