@@ -188,26 +188,19 @@ app.post('/api/checkout/create-session', async (req: Request, res: Response) => 
 
     const stripeKey = process.env.STRIPE_SECRET_KEY;
     const isLiveStripe = Boolean(stripeKey && stripeKey.startsWith('sk_live_'));
-    const isTestStripe = Boolean(stripeKey && stripeKey.startsWith('sk_test_'));
 
+    // Never simulate a Stripe Checkout session: the previous placeholder returned
+    // a fake session ID even when a live key was configured.
     if (isLiveStripe) {
-      // In live production with configured credentials:
-      // Note: Real Stripe checkout sessions call stripe.checkout.sessions.create
-      // We also save the pending order in our database
-      newOrder.paymentRef = `stripe_session_pending_${Date.now()}`;
-      storage.createOrder(newOrder);
-
-      res.json({
-        sessionId: `cs_test_${Date.now()}`,
-        orderNumber,
-        mode: 'stripe_live',
-        totalCents: totals.totalCents,
+      res.status(503).json({
+        error: 'LIVE_CHECKOUT_NOT_IMPLEMENTED',
+        message: 'Live card payment is unavailable until a real Stripe Checkout integration is configured and tested.',
       });
       return;
     }
 
-    // Standard B2B order / quote request flow:
-    newOrder.paymentStatus = totals.totalCents > 0 && isTestStripe ? 'paid' : 'pending';
+    // A quote/order request is never considered paid merely because a test key exists.
+    // Payment status can only change after a verified provider webhook.
     newOrder.paymentRef = `B2B-${orderNumber}`;
     storage.createOrder(newOrder);
 
@@ -225,27 +218,14 @@ app.post('/api/checkout/create-session', async (req: Request, res: Response) => 
 });
 
 // Stripe Webhook Endpoint (Section 11.3)
-app.post('/api/webhooks/stripe', (req: Request, res: Response) => {
-  const sig = req.headers['stripe-signature'];
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!webhookSecret) {
-    // If webhook secret isn't configured, acknowledge receipt gracefully
-    res.status(200).json({ received: true, note: 'Webhook secret not yet configured' });
-    return;
-  }
-
-  // Idempotent webhook handling
-  const event = req.body;
-  if (event?.type === 'checkout.session.completed') {
-    const session = event.data?.object;
-    const orderNumber = session?.client_reference_id;
-    if (orderNumber) {
-      storage.updateOrderStatus(orderNumber, 'paid', 'processing');
-    }
-  }
-
-  res.json({ received: true, signatureProvided: Boolean(sig) });
+app.post('/api/webhooks/stripe', (_req: Request, res: Response) => {
+  // The current application does not verify Stripe signatures against the raw
+  // request body. Accepting JSON here would let callers forge paid events.
+  // Keep the endpoint closed until Stripe SDK signature verification is added.
+  res.status(503).json({
+    error: 'STRIPE_WEBHOOK_NOT_READY',
+    message: 'Payment notifications are disabled until signature verification is implemented.',
+  });
 });
 
 // Contact message submission
